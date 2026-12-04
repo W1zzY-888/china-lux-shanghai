@@ -16,7 +16,7 @@ const lines = text => escape(text).replace(/\n/g,'<br>');
 const photo = t => settings.media.tours[t.id];
 const para = blocks => blocks.map(b => `<p class="${b.bold?'subheading':''}">${escape(b.text)}</p>`).join('');
 const href = (kind,id) => `/?${kind}=${encodeURIComponent(id)}`;
-const book = (label, text='Забронировать', cls='button gold') => `<button class="${cls}" data-contact="${escape(label)}">${escape(text)} ${arrow()}</button>`;
+const book = (label, text='Забронировать', cls='button gold') => instagramChat&&!contactUrl ? `<a class="${cls}" href="${escape(instagramChat)}" target="_blank" rel="noopener noreferrer" aria-label="${escape(text)} — открыть чат с Катей в Instagram">${escape(text)} ${arrow()}</a>` : `<button class="${cls}" data-contact="${escape(label)}">${escape(text)} ${arrow()}</button>`;
 const featureIcons = ['person','map','camera','support','food','check'];
 const features = labels => `<ul class="feature-list">${labels.map((s,i)=>`<li>${icon(featureIcons[i%featureIcons.length])}<span>${escape(s)}</span></li>`).join('')}</ul>`;
 const tourLabel = t => t.id==='overview-4'?`${t.title} — ${t.duration}`:t.title;
@@ -74,9 +74,11 @@ dialog.addEventListener('close',()=>{document.body.classList.remove('modal-open'
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
 const now=new Date();form.elements.date.min=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
 const configured=typeof contactUrl==='string' && /^https:\/\/(t\.me|wa\.me|api\.whatsapp\.com)\//.test(contactUrl);
-if(instagramChat&&!configured){document.querySelector('#contact-status').textContent='Подготовьте сообщение, скопируйте его и отправьте Кате в Instagram.';const link=document.createElement('a');link.className='button outline instagram-dialog';link.href=instagramChat;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Открыть чат с Катей ↗';form.append(link);}
 if(configured){document.querySelector('#contact-status').textContent='Выберите формат и расскажите о планах. Сообщение откроется в личном чате с Катей.';document.querySelector('#contact-submit').innerHTML=`Перейти в чат с Катей ${arrow()}`;}
-form.addEventListener('submit',async e=>{e.preventDefault();const data=new FormData(form);const message=`Катя, здравствуйте! Интересует: ${data.get('tour')}. Дата: ${data.get('date')}. Гостей: ${data.get('guests')}. ${data.get('message')||''}`;const feedback=document.querySelector('.form-feedback');if(configured){const url=new URL(contactUrl);url.searchParams.set('text',message);window.open(url.href,'_blank','noopener,noreferrer');feedback.textContent='Отправьте сообщение в чате с Катей, чтобы обсудить поездку.';}else{try{await navigator.clipboard.writeText(message);feedback.textContent='Сообщение скопировано. Теперь откройте чат с Катей, вставьте текст и отправьте его.';}catch{feedback.textContent=`Не удалось скопировать автоматически. Скопируйте текст: ${message}`;}}});
+else{document.querySelector('#contact-status').textContent='Обсудите даты и пожелания в личном чате с Катей.';document.querySelector('#contact-submit').disabled=true;}
+form.addEventListener('submit',e=>{e.preventDefault();if(!configured)return;const data=new FormData(form);const message=`Катя, здравствуйте! Интересует: ${data.get('tour')}. Дата: ${data.get('date')}. Гостей: ${data.get('guests')}. ${data.get('message')||''}`;const url=new URL(contactUrl);url.searchParams.set('text',message);window.open(url.href,'_blank','noopener,noreferrer');document.querySelector('.form-feedback').textContent='Отправьте сообщение в чате с Катей, чтобы обсудить поездку.';});
+// Instagram booking links go straight to Direct, without collecting unsendable form data.
+if(instagramChat&&!contactUrl){document.querySelectorAll('a[href="/#contact"]').forEach(a=>{a.href=instagramChat;a.target='_blank';a.rel='noopener noreferrer';});dialog.remove();}
 // Content is mounted synchronously; restore deep section links after layout is ready.
 if(location.hash){requestAnimationFrame(()=>document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({behavior:'instant'}));}
 
