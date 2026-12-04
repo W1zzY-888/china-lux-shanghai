@@ -1789,9 +1789,9 @@
       "bodyFont": "manrope",
       "bodySize": 16,
       "headingScale": 1,
-      "accent": "#d8b98e",
-      "background": "#101513",
-      "text": "#f3eee5"
+      "accent": "#d9b981",
+      "background": "#101312",
+      "text": "#f8f5ef"
     },
     "media": {
       "logo": "/images/logo.png",
