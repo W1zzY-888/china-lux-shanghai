@@ -56,7 +56,7 @@ document.querySelector('main').innerHTML=html||home();
 if(title)document.title=`${title} — China Lux Shanghai`;
 document.querySelector('#year').textContent=new Date().getFullYear();
 document.querySelector('.footer-description').textContent=settings.home.footerDescription;
-if(settings.links.instagramUrl){const a=document.createElement('a');a.innerHTML=instagramIcon+'<span>Instagram ↗</span>';a.className='footer-instagram';a.href=settings.links.instagramUrl;a.target='_blank';a.rel='noopener noreferrer';document.querySelector('.footer-top').append(a);}
+if(settings.links.instagramUrl){const a=document.createElement('a');a.innerHTML=instagramIcon+'<span>Instagram</span>'+arrow();a.className='footer-instagram';a.href=settings.links.instagramUrl;a.target='_blank';a.rel='noopener noreferrer';document.querySelector('.footer-top').append(a);}
 
 const nav=document.querySelector('#navigation'), menu=document.querySelector('.menu-toggle');
 function closeMenu(){nav.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.setAttribute('aria-label','Открыть меню');}
