@@ -69,3 +69,11 @@ body{font-weight:500}h1,h2,h3,h1 em,h2 em{font-weight:600}
  .mobile-home-links{display:flex;justify-content:center;align-items:center;gap:24px;padding:18px 0;margin-top:16px;border-top:1px solid var(--line);font-size:15px}.mobile-home-links a+a{border-left:1px solid var(--line);padding-left:24px}.home-at-top .mobile-chat{visibility:hidden;pointer-events:none}.detail-page .header{height:auto;min-height:80px}
 }
 @media(max-width:600px){.service-strip>a:nth-child(n){border:1px solid #d9b98180;border-radius:999px}}
+
+/* Rich gold highlights retain the editable accent selected in the admin. */
+:root{--gold:#e3b94f;--line:rgba(227,185,79,.35)}
+.gold,.mobile-chat{background:linear-gradient(115deg,color-mix(in srgb,var(--gold),#fff1b8 38%) 0%,var(--gold) 42%,color-mix(in srgb,var(--gold),#a96f13 24%) 76%,color-mix(in srgb,var(--gold),#fff1b8 24%) 100%);border:1px solid color-mix(in srgb,var(--gold),white 22%);box-shadow:inset 0 1px 0 #fff6cf70,0 5px 20px #0002;color:#18160d}
+.gold:hover{background:linear-gradient(115deg,#ffe8a0,var(--gold) 55%,#d49c32)}
+.service-strip .icon{color:var(--gold);background:linear-gradient(135deg,#edc45b55,#a16d171a);border-color:#e3b94f70}
+.instagram-card,.instagram-chat,.catalog-card,.destination-card{border-color:color-mix(in srgb,var(--gold),transparent 65%)}
+@media(max-width:600px){.service-strip>a:nth-child(n){border-color:color-mix(in srgb,var(--gold),transparent 35%)}.service-strip .icon{background:linear-gradient(135deg,#edc45b55,#a16d171a);border-color:#e3b94f70}}
