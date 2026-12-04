@@ -1,0 +1,44 @@
+import {chromium} from '@playwright/test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawn,execFileSync} from 'node:child_process';
+import {randomBytes} from 'node:crypto';
+const dir=mkdtempSync(join(tmpdir(),'china-lux-admin-test-'));
+const port=process.env.ADMIN_TEST_PORT||'5176',base=`http://localhost:${port}`;
+const env={...process.env,DATA_DIR:dir,PORT:port,HOST:'127.0.0.1',NODE_ENV:'production',APP_ORIGIN:base};
+const account=JSON.parse(execFileSync(process.execPath,['server/init-admin.mjs'],{env,encoding:'utf8'}));
+let server,browser,debugPage;let errors=[];
+async function start(){server=spawn(process.execPath,['server/index.mjs'],{env,stdio:['ignore','pipe','pipe']});await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Server start timeout')),10000);server.stdout.on('data',d=>{if(d.toString().includes('China Lux:')){clearTimeout(timer);resolve();}});server.on('exit',code=>{clearTimeout(timer);if(code)reject(new Error('Server exited '+code));});});}
+async function stop(){if(server&&!server.killed){server.kill();await new Promise(r=>server.once('exit',r));}}
+try{
+ await start();browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});const context=await browser.newContext({viewport:{width:1440,height:1000}});const page=await context.newPage();debugPage=page;page.on('pageerror',e=>errors.push(e.message));const anon=await browser.newContext();
+ assert.equal((await anon.request.get(base+'/api/admin/state')).status(),401);
+ assert.equal((await anon.request.put(base+'/api/admin/state',{data:{}})).status(),401);
+ assert.equal((await anon.request.post(base+'/api/admin/login',{headers:{Origin:'https://example.com'},data:account})).status(),403);
+ assert.equal((await anon.request.post(base+'/api/admin/login',{headers:{Origin:base},data:{username:'admin',password:'incorrect'}})).status(),401);
+ const publicJSON=await (await anon.request.get(base+'/api/site')).text();assert.ok(!publicJSON.includes(account.password));assert.ok(!publicJSON.includes('csrf'));assert.ok(!publicJSON.includes('credentials'));
+ await page.goto(base+'/admin/');await page.locator('#login-form input[name=username]').fill(account.username);await page.locator('#login-form input[name=password]').fill(account.password);await page.locator('#login-form button[type=submit]').click();await page.locator('#workspace').waitFor({state:'visible'});
+ const original=await (await page.request.get(base+'/api/admin/state')).json();let session=await(await page.request.get(base+'/api/admin/session')).json();let headers={Origin:base,'X-CSRF-Token':session.csrf};
+ const cookies=await context.cookies(base+'/api/admin/state');assert.equal(cookies[0].httpOnly,true);assert.equal(cookies[0].sameSite,'Strict');assert.equal(cookies[0].path,'/api/admin');
+ assert.equal((await page.request.put(base+'/api/admin/state',{headers:{Origin:base},data:original})).status(),403);
+ const invalid=structuredClone(original);invalid.settings.links.contactUrl='javascript:alert(1)';assert.equal((await page.request.put(base+'/api/admin/state',{headers,data:invalid})).status(),400);
+ await page.locator('[data-section=tours]').click();await page.getByLabel('Цена на карточке',{exact:true}).fill('1 550 RMB');await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('#save-status').textContent.startsWith('Сохранено'));
+ let current=await(await page.request.get(base+'/api/admin/state')).json();assert.equal(current.content.tours[0].price,'1 550 RMB');assert.ok(current.content.tours[0].sections.find(s=>/стоимость/i.test(s.title)).body.some(b=>b.text.includes('1 550 RMB')));
+ assert.equal((await page.request.put(base+'/api/admin/state',{headers,data:original})).status(),409);
+ await page.locator('[data-section=theme]').click();await page.locator('select[data-path]').first().selectOption('georgia');await page.getByLabel('Основной текст (14–22 px)',{exact:true}).fill('18');await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('#save-status').textContent.startsWith('Сохранено'));
+ await page.locator('[data-section=media]').click();await page.locator('[data-upload]').nth(1).setInputFiles('public/images/restaurant.jpg');await page.waitForFunction(()=>document.querySelector('#notification').textContent.includes('Файл загружен'));await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('#save-status').textContent.startsWith('Сохранено'));
+ current=await(await page.request.get(base+'/api/admin/state')).json();assert.match(current.settings.media.hero,/^\/media\//);assert.equal((await anon.request.get(base+current.settings.media.hero)).status(),200);
+ const badUpload=await page.request.post(base+'/api/admin/upload',{headers,multipart:{file:{name:'bad.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg onload="alert(1)"></svg>')}}});assert.equal(badUpload.status(),400);
+ await page.locator('[data-section=home]').click();await page.getByLabel('Главный заголовок (каждая строка — с новой строки)',{exact:true}).fill('<img src=x onerror=alert(1)>\nШанхай.');await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('#save-status').textContent.startsWith('Сохранено'));
+ const visitor=await anon.newPage();await visitor.goto(base);await visitor.locator('.hero h1').waitFor();assert.equal(await visitor.locator('.hero h1 img').count(),0);assert.match(await visitor.locator('.hero h1').innerText(),/<img/);assert.match(await visitor.locator('.hero-image').getAttribute('src'),/^\/media\//);assert.match(await visitor.locator('h1').evaluate(e=>getComputedStyle(e).fontFamily),/Georgia/);assert.equal(await visitor.locator('a[href*="admin"]').count(),0);assert.equal(await visitor.locator('.brand-logo').count(),2);
+ await stop();await start();current=await(await anon.request.get(base+'/api/site')).json();assert.equal(current.content.tours[0].price,'1 550 RMB');assert.match(current.settings.media.hero,/^\/media\//);assert.equal((await page.request.get(base+'/api/admin/state')).status(),401);
+ await page.goto(base+'/admin/');await page.locator('[name=username]').fill(account.username);await page.locator('[name=password]').fill(account.password);await page.locator('#login-form button').click();await page.locator('#workspace').waitFor({state:'visible'});session=await(await page.request.get(base+'/api/admin/session')).json();headers={Origin:base,'X-CSRF-Token':session.csrf};
+ const backups=await(await page.request.get(base+'/api/admin/backups')).json();assert.ok(backups.length>=4);const restore=await page.request.post(base+'/api/admin/restore',{headers,data:{id:backups.find(b=>b.revision===1).id,revision:current.revision}});assert.equal(restore.status(),200);assert.equal((await restore.json()).content.tours[0].price,'1 400 RMB');
+ await page.reload();await page.locator('#workspace').waitFor({state:'visible'});await page.locator('[data-section=tours]').click();await page.screenshot({path:'artifacts/admin-desktop.png',fullPage:true});await page.setViewportSize({width:390,height:844});await page.screenshot({path:'artifacts/admin-mobile.png',fullPage:true});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ const nextPassword=randomBytes(18).toString('base64url');assert.equal((await page.request.post(base+'/api/admin/password',{headers,data:{current:account.password,password:nextPassword}})).status(),200);assert.equal((await page.request.get(base+'/api/admin/state')).status(),401);
+ assert.equal((await page.request.post(base+'/api/admin/login',{headers:{Origin:base},data:{username:'admin',password:account.password}})).status(),401);assert.equal((await page.request.post(base+'/api/admin/login',{headers:{Origin:base},data:{username:'admin',password:nextPassword}})).status(),200);
+ const disk=readFileSync(join(dir,'credentials.json'),'utf8');assert.ok(!disk.includes(nextPassword));assert.ok(!disk.includes(account.password));assert.equal((await anon.request.get(base+'/server/storage.mjs')).status(),404);assert.equal((await anon.request.get(base+'/credentials.json')).status(),404);
+ assert.deepEqual(errors,[]);console.log('PASS: password login, protected writes, CSRF, safe text, price sync, fonts, upload validation, persistence after restart, revision conflict, backup restore, password rotation, mobile admin.');
+}catch(error){console.error(errors);if(debugPage){console.error((await debugPage.locator('body').innerText()).slice(0,5000));await debugPage.screenshot({path:'artifacts/admin-failure.png',fullPage:true});}throw error;}finally{await browser?.close();await stop();rmSync(dir,{recursive:true,force:true});}
