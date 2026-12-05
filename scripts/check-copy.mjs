@@ -5,7 +5,7 @@ const reference=JSON.parse(fs.readFileSync(new URL('../tests/copy-reference.json
 const flatten=value=>typeof value==='string'?[value]:Array.isArray(value)?value.flatMap(flatten):value&&typeof value==='object'?Object.values(value).flatMap(flatten):[];
 // Ignore PDF line wrapping and typographic list separators; wording, numbers and currency remain significant.
 const normalize=text=>text.replace(/[\s•·:]/g,'');
-const corpus=normalize(flatten(data).join(' ')+fs.readFileSync(new URL('../main.js',import.meta.url),'utf8'));
+const corpus=normalize(flatten(data).join(' ')+fs.readFileSync(new URL('../main.js',import.meta.url),'utf8')+fs.readFileSync(new URL('../site-render.js',import.meta.url),'utf8'));
 const fragments=reference.flatMap(text=>text.split(' · ')).flatMap(text=>text.split(/\s*•\s*/)).flatMap(text=>text.split(/(?=Экскурсия 6 часов \+ автомобиль)/)).filter(Boolean);
 const missing=fragments.filter(text=>!corpus.includes(normalize(text)));
 assert.deepEqual(missing,[],`Missing source copy:\n${missing.join('\n')}`);
