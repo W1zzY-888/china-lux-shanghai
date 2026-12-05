@@ -1,0 +1,9 @@
+export const contactDefaults={eyebrow:'НА СВЯЗИ В ШАНХАЕ',title:'Ваше путешествие\nначинается с разговора.',description:'Напишите нам в удобном мессенджере. Обсудим маршрут, даты и всё, что сделает поездку вашей.',name:'China Lux Shanghai',location:'Китай, Шанхай',phone:'+7 924 734-77-24',note:'Личное общение с нашей командой — без заявок и ожидания обратного звонка.',whatsappLabel:'WhatsApp',telegramLabel:'Telegram',instagramLabel:'Instagram',whatsappHint:'Обсудить поездку',telegramHint:'Написать команде',instagramHint:'Вдохновиться и написать',chooserTitle:'Где вам удобно общаться?',chooserDescription:'Выберите мессенджер и напишите нам напрямую.'};
+export const reviewDefaults={enabled:false,eyebrow:'ВПЕЧАТЛЕНИЯ ГОСТЕЙ',title:'Шанхай остаётся\nв воспоминаниях.',description:'Истории путешествий с China Lux Shanghai.',items:[]};
+export const reviewTemplate={name:'',trip:'',text:'',image:'',sourceUrl:'',published:true};
+export function upgradeSettings(settings){return {...settings,links:{...settings.links,whatsappUrl:settings.links.whatsappUrl??'https://wa.me/79247347724',telegramUrl:settings.links.telegramUrl??'https://t.me/chinaluxshanghai'},contacts:{...contactDefaults,...settings.contacts},reviews:{...reviewDefaults,...settings.reviews}};}
+export function contactChannels(settings){const c=settings.contacts||contactDefaults,l=settings.links;const handle=l.instagramUrl?new URL(l.instagramUrl).pathname.split('/').filter(Boolean)[0]:'';return [
+ {id:'whatsapp',label:c.whatsappLabel,hint:c.whatsappHint,detail:c.phone,url:l.whatsappUrl},
+ {id:'telegram',label:c.telegramLabel,hint:c.telegramHint,detail:l.telegramUrl?'@'+new URL(l.telegramUrl).pathname.split('/').filter(Boolean)[0]:'',url:l.telegramUrl},
+ {id:'instagram',label:c.instagramLabel,hint:c.instagramHint,detail:handle?'@'+handle:'',url:handle?`https://ig.me/m/${encodeURIComponent(handle)}`:''}
+].filter(x=>x.url);}

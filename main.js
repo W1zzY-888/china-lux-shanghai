@@ -1,9 +1,12 @@
+import {upgradeSettings} from './contact-settings.js';
+import {channelCards} from './contact-render.js';
 import {createRenderer} from './site-render.js';
 import {routeParams, rewriteLinks, applySeo} from './site-seo.js';
 import { applyTheme } from './site-theme.js';
 let site;
 try {const response=await fetch(import.meta.env.MODE==='pages' ? `${import.meta.env.BASE_URL}site.json` : '/api/site');if(!response.ok)throw new Error();site=await response.json();}
 catch {document.querySelector('main').innerHTML='<section class="section wrap"><h1>Не удалось загрузить сайт</h1><p>Обновите страницу через несколько секунд.</p></section>';throw new Error('Site content unavailable');}
+site.settings=upgradeSettings(site.settings);
 const {content,settings}=site;
 const {contactUrl,instagramUrl}=settings.links;
 const instagramHandle=instagramUrl ? new URL(instagramUrl).pathname.split('/').filter(Boolean)[0] : '';
@@ -24,7 +27,7 @@ const isDetail=Boolean(html);
 if(!html && [...params.keys()].some(k=>['tour','transfer','page','collection'].includes(k))){html=`<section class="detail-hero wrap"><p class="eyebrow">CHINA LUX SHANGHAI</p><h1>Страница не найдена</h1><a class="button gold" href="/">На главную ${arrow()}</a></section>`;document.body.classList.add('detail-page');title='Страница не найдена';}
 if(isDetail)document.body.classList.add('detail-page');
 document.querySelector('main').innerHTML=html||home();
-if(instagramChat){const sticky=document.createElement('a');sticky.className='mobile-chat';sticky.href=instagramChat;sticky.target='_blank';sticky.rel='noopener noreferrer';sticky.innerHTML=icon('support')+'<span>Обсудить поездку</span>'+arrow();document.body.append(sticky);}
+if(instagramChat){const sticky=document.createElement('a');sticky.className='mobile-chat';sticky.href='/#contact';sticky.dataset.contact='Индивидуальный маршрут';sticky.innerHTML=icon('support')+'<span>Обсудить поездку</span>'+arrow();document.body.append(sticky);}
 
 applySeo(site, params);
 if(import.meta.env.MODE==='pages')rewriteLinks(document);
@@ -37,22 +40,16 @@ function closeMenu(){nav.classList.remove('open');menu.setAttribute('aria-expand
 menu.addEventListener('click',()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Закрыть меню':'Открыть меню');});
 nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',closeMenu));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu();});
-const dialog=document.querySelector('#contact-dialog'), form=document.querySelector('#contact-form');
-const options=['Индивидуальный маршрут',...content.tours.map(tourLabel),...content.transfers.map(t=>t.title)];
-form.elements.tour.replaceChildren(...options.map(label=>new Option(label,label)));
+const dialog=document.querySelector('#contact-dialog');
+document.querySelector('#contact-title').textContent=settings.contacts.chooserTitle;
+document.querySelector('#contact-status').textContent=settings.contacts.chooserDescription;
+document.querySelector('#contact-choices').innerHTML=channelCards(settings);
 let returnFocus;
-function openContact(tour){returnFocus=document.activeElement;form.elements.tour.value=options.includes(tour)?tour:'Индивидуальный маршрут';document.querySelector('.form-feedback').textContent='';dialog.showModal();document.body.classList.add('modal-open');}
-document.querySelectorAll('[data-contact]').forEach(button=>button.addEventListener('click',()=>openContact(button.dataset.contact)));
+function openContact(){returnFocus=document.activeElement;dialog.showModal();document.body.classList.add('modal-open');}
+document.querySelectorAll('[data-contact], .header-cta, .footer a[href="/#contact"]').forEach(button=>button.addEventListener('click',e=>{e.preventDefault();openContact();}));
 dialog.querySelector('.dialog-close').addEventListener('click',()=>dialog.close());
 dialog.addEventListener('close',()=>{document.body.classList.remove('modal-open');returnFocus?.focus();});
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
-const now=new Date();form.elements.date.min=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
-const configured=typeof contactUrl==='string' && /^https:\/\/(t\.me|wa\.me|api\.whatsapp\.com)\//.test(contactUrl);
-if(configured){document.querySelector('#contact-status').textContent='Выберите формат и расскажите о планах. Сообщение откроется в личном чате с Катей.';document.querySelector('#contact-submit').innerHTML=`Перейти в чат с Катей ${arrow()}`;}
-else{document.querySelector('#contact-status').textContent='Обсудите даты и пожелания в личном чате с Катей.';document.querySelector('#contact-submit').disabled=true;}
-form.addEventListener('submit',e=>{e.preventDefault();if(!configured)return;const data=new FormData(form);const message=`Катя, здравствуйте! Интересует: ${data.get('tour')}. Дата: ${data.get('date')}. Гостей: ${data.get('guests')}. ${data.get('message')||''}`;const url=new URL(contactUrl);url.searchParams.set('text',message);window.open(url.href,'_blank','noopener,noreferrer');document.querySelector('.form-feedback').textContent='Отправьте сообщение в чате с Катей, чтобы обсудить поездку.';});
-// Instagram booking links go straight to Direct, without collecting unsendable form data.
-if(instagramChat&&!contactUrl){document.querySelectorAll('a[href="/#contact"]').forEach(a=>{a.href=instagramChat;a.target='_blank';a.rel='noopener noreferrer';});dialog.remove();}
 // Content is mounted synchronously; restore deep section links after layout is ready.
 if(location.hash){requestAnimationFrame(()=>document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({behavior:'instant'}));}
 
