@@ -11,7 +11,7 @@ Node.js 24+: `npm ci`, `npm run admin:init`, `npm run dev`.
 
 ## GitHub Pages
 
-[Посмотреть сайт](https://w1zzy-888.github.io/china-lux-shanghai/).
+[Посмотреть сайт](https://chinaluxsh.com/).
 Pages публикует только гостевую версию. Админка требует Node.js и на Pages не работает.
 После изменений в локальной админке выполните `npm run snapshot:pages`, проверьте публичные изменения, затем отправьте коммит в main. GitHub Actions обновит сайт. Снимок `published-site.json` содержит только публичные тексты и настройки. Загруженные медиа копируются в public/media.
 
